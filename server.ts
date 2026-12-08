@@ -191,7 +191,55 @@ function formatApiError(err: unknown): { status: number; message: string } {
       message: 'Gemini API rate limit reached. Please wait a moment and try again.',
     };
   }
+  if (message.includes('503') || message.includes('UNAVAILABLE') || message.includes('high demand') || message.includes('overloaded')) {
+    return {
+      status: 503,
+      message: 'The AI model is experiencing high temporary demand across shared users. Please click Generate again.',
+    };
+  }
   return { status: 500, message };
+}
+
+const FALLBACK_MODELS = [
+  MODEL_NAME,
+  'gemini-4-hydrogen',
+  'gemini-3.1-flash-lite',
+  'gemini-flash-latest',
+];
+
+async function generateContentWithFallback(ai: GoogleGenAI, params: {
+  contents: any;
+  config?: any;
+}) {
+  let lastError: any = null;
+  const modelsToTry = Array.from(new Set(FALLBACK_MODELS));
+
+  for (const model of modelsToTry) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: params.contents,
+        config: params.config,
+      });
+      return response;
+    } catch (err: any) {
+      lastError = err;
+      const msg = err?.message || String(err);
+      if (
+        msg.includes('503') ||
+        msg.includes('UNAVAILABLE') ||
+        msg.includes('high demand') ||
+        msg.includes('RESOURCE_EXHAUSTED') ||
+        msg.includes('429') ||
+        msg.includes('overloaded')
+      ) {
+        console.warn(`Model ${model} unavailable/overloaded (${msg}), trying next fallback model...`);
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError;
 }
 
 const workoutPlanSchema = {
@@ -307,8 +355,7 @@ Guidelines for evaluation:
 5. If the schedule is potentially unsafe or unrealistic, set isRealistic = false, severity = "unsafe" or "caution", clearly explain the recovery/volume concerns in plain language, and provide a realistic suggestedFrequency (1-7) and suggestedDuration (30-120 in increments of 15).
 6. IMPORTANT: Do NOT provide any injury diagnoses or rehabilitation/medical prescriptions. Keep any mention of physical limitations strictly within general exercise caution.`;
 
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
+      const response = await generateContentWithFallback(ai, {
         contents: prompt,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
@@ -403,8 +450,7 @@ Strict Programming Requirements:
 5. Provide exactly 3 personalized, actionable "workoutTips" grounded in the user's goal, training experience, and this exact plan.
 6. Set "disclaimer" to: "This workout plan provides general fitness guidance only and does not replace qualified personal trainers or healthcare professionals. Consult a medical professional before beginning a new exercise program, especially if you have pre-existing health conditions or injuries."`;
 
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
+      const response = await generateContentWithFallback(ai, {
         contents: prompt,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
@@ -471,8 +517,7 @@ Generate a single replacement exercise that:
 3. Does NOT duplicate any other exercise already on that day.
 4. Does NOT diagnose injuries or prescribe medical rehab.`;
 
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
+      const response = await generateContentWithFallback(ai, {
         contents: prompt,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
@@ -549,8 +594,7 @@ User's Modification Request:
 
 Return the complete updated workout plan JSON matching the schema. Ensure durations remain realistic (<= ${profile.workoutDuration} minutes unless the user explicitly asked for shorter sessions), keep 3 relevant workout tips, and keep the general fitness disclaimer.`;
 
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
+      const response = await generateContentWithFallback(ai, {
         contents: prompt,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
