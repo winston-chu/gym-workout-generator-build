@@ -10,7 +10,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const MODEL_NAME = 'gemini-4-hydrogen';
+const MODEL_NAME = 'gemini-3.5-flash-lite';
 
 const SYSTEM_INSTRUCTION = `## Role
 You are an AI Gym Workout Generator designed to help adults create personalized workout routines based on their fitness goals and individual circumstances.
