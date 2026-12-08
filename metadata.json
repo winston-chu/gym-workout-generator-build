@@ -1,0 +1,6 @@
+{
+  "name": "Gym Workout Generator",
+  "description": "Personalized weekly workout routine generator for adults using AI-guided training splits, time-realistic programming, exercise replacements, and PDF export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
